@@ -12,6 +12,12 @@
 #define _POSIX_SOURCE 1 // POSIX compliant source
 #define BUF_SIZE 256
 
+#define FLAG 0x7E
+#define A_SENDER 0x03
+#define A_RECEIVER 0x01
+#define C_SET 0x03
+#define C_UA 0x07
+
 ////////////////////////////////////////////////
 // LLOPEN
 ////////////////////////////////////////////////
@@ -29,6 +35,32 @@ int llOpenTx(LinkLayer llParameters)
     }
 
     printf("Serial port %s opened\n", llParameters.serialPort);
+
+    // Connection establishment
+    unsigned char establish_bytes[5];
+
+    establish_bytes[0] = establish_bytes[4] = FLAG;
+    establish_bytes[1] = A_SENDER;
+    establish_bytes[2] = C_SET;
+    establish_bytes[3] = A_SENDER ^ C_SET;
+
+    writeBytesSerialPort(establish_bytes, 5);
+    printf("Establishment bytes written to serial port\n");
+
+    unsigned char establish_received[5];
+
+    for (int i = 0; i < 5; i++)
+    {
+        readByteSerialPort(&establish_received[i]);
+    }
+
+    if (establish_received[3] == (establish_received[1] ^ establish_received[2]))
+    {
+        printf("Connection established!\n");
+    }
+
+    else
+        printf("Connection error!\n");
 
     // Create string to send
     unsigned char buf[BUF_SIZE] = {0};
@@ -75,6 +107,31 @@ int llOpenRx(LinkLayer llParameters)
     }
 
     printf("Serial port %s opened\n", llParameters.serialPort);
+
+    // Connection establishment
+    unsigned char establish_received[5];
+
+    for (int i = 0; i < 5; i++)
+    {
+        readByteSerialPort(&establish_received[i]);
+    }
+
+    if (establish_received[3] == (establish_received[1] ^ establish_received[2]))
+    {
+        unsigned char establish_bytes[5];
+
+        establish_bytes[0] = establish_bytes[4] = FLAG;
+        establish_bytes[1] = A_SENDER;
+        establish_bytes[2] = C_SET;
+        establish_bytes[3] = A_SENDER ^ C_SET;
+
+        writeBytesSerialPort(establish_bytes, 5);
+        printf("Establishment bytes written to serial port\n");
+        printf("Connection established!\n");
+    }
+
+    else
+        printf("Connection error!\n");
 
     // Read from serial port until the 'z' char is received.
 
