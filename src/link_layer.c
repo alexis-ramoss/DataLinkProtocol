@@ -20,19 +20,19 @@
 #define C_SET 0x03
 #define C_UA 0x07
 
-#define UA_STATE_START 0;
-#define UA_STATE_FLAG_RCV 1;
-#define UA_STATE_A 2;
-#define UA_STATE_C_RCV 3;
-#define UA_STATE_BCC 4;
-#define UA_STATE_STOP 5;
+#define UA_STATE_START 0
+#define UA_STATE_FLAG_RCV 1
+#define UA_STATE_A 2
+#define UA_STATE_C_RCV 3
+#define UA_STATE_BCC 4
+#define UA_STATE_STOP 5
 
-#define SET_STATE_START 0;
-#define SET_STATE_FLAG_RCV 1;
-#define SET_STATE_A 2;
-#define SET_STATE_C_RCV 3;
-#define SET_STATE_BCC 4;
-#define SET_STATE_STOP 5;
+#define SET_STATE_START 0
+#define SET_STATE_FLAG_RCV 1
+#define SET_STATE_A 2
+#define SET_STATE_C_RCV 3
+#define SET_STATE_BCC 4
+#define SET_STATE_STOP 5
 
 //int alarmEnabled =FALSE;
 //alarmCount++;
@@ -63,17 +63,15 @@ int llOpenTx(LinkLayer llParameters)
     establish_bytes[2] = C_SET;
     establish_bytes[3] = A_SENDER ^ C_SET;
 
-
-
     int bytes;
-
     bytes = writeBytesSerialPort(establish_bytes, 5);
     printf("Establishment bytes written to serial port\n");
 
-    unsigned char establish_received[5];
     int flag = UA_STATE_START;
+
     unsigned char byte;
-    while(flag = UA_STATE_STOP){<.;:
+
+    while (flag != UA_STATE_STOP) {
         switch(flag) {
             case UA_STATE_START :
             readByteSerialPort(&byte);
@@ -82,7 +80,7 @@ int llOpenTx(LinkLayer llParameters)
                 }
             break;
 
-            case UA_STATE_RCV :
+            case UA_STATE_FLAG_RCV :
             readByteSerialPort(&byte);
             if (byte == A_SENDER) {
                     flag = UA_STATE_A;
@@ -100,7 +98,7 @@ int llOpenTx(LinkLayer llParameters)
 
             case UA_STATE_C_RCV :
             readByteSerialPort(&byte);
-            if (byte == A_SENDER^C_UA) {
+            if (byte == (A_SENDER^C_UA)) {
                     flag = UA_STATE_BCC;
                 }
             else flag = UA_STATE_START;
@@ -116,22 +114,7 @@ int llOpenTx(LinkLayer llParameters)
         }
     }
 
-    printf
-
-
-
-    for (int i = 0; i < 5; i++)
-    {
-        readByteSerialPort(&establish_received[i]);
-    }
-
-    if (establish_received[3] == (establish_received[1] ^ establish_received[2]))
-    {
-        printf("Connection established!\n");
-    }
-
-    else
-        printf("Connection error!\n");
+    printf("Connection established!\n");
 
     // Create string to send
     unsigned char buf[BUF_SIZE] = {0};
@@ -146,7 +129,7 @@ int llOpenTx(LinkLayer llParameters)
     // The whole buffer must be sent even with the '\n'.
     buf[5] = '\n';
 
-    int bytes = writeBytesSerialPort(buf, BUF_SIZE);
+    bytes = writeBytesSerialPort(buf, BUF_SIZE);
     printf("%d bytes written to serial port\n", bytes);
 
     // Wait until all bytes have been written to the serial port
@@ -180,29 +163,65 @@ int llOpenRx(LinkLayer llParameters)
     printf("Serial port %s opened\n", llParameters.serialPort);
 
     // Connection establishment
-    unsigned char establish_received[5];
+    int flag = UA_STATE_START;
 
-    for (int i = 0; i < 5; i++)
-    {
-        readByteSerialPort(&establish_received[i]);
+    unsigned char byte;
+
+    while (flag != UA_STATE_STOP) {
+        switch(flag) {
+            case UA_STATE_START :
+            readByteSerialPort(&byte);
+            if (byte == FLAG) {
+                    flag = UA_STATE_FLAG_RCV;
+                }
+            break;
+
+            case UA_STATE_FLAG_RCV :
+            readByteSerialPort(&byte);
+            if (byte == A_SENDER) {
+                    flag = UA_STATE_A;
+                }
+            else flag = UA_STATE_START;
+            break;
+
+            case UA_STATE_A :
+            readByteSerialPort(&byte);
+            if (byte == C_UA) {
+                    flag = UA_STATE_C_RCV;
+                }
+            else flag = UA_STATE_START;
+            break;
+
+            case UA_STATE_C_RCV :
+            readByteSerialPort(&byte);
+            if (byte == (A_SENDER^C_UA)) {
+                    flag = UA_STATE_BCC;
+                }
+            else flag = UA_STATE_START;
+            break;
+
+            case UA_STATE_BCC :
+            readByteSerialPort(&byte);
+            if (byte == FLAG) {
+                    flag = UA_STATE_STOP;
+                }
+            else flag = UA_STATE_START;
+            break;
+        }
     }
 
-    if (establish_received[3] == (establish_received[1] ^ establish_received[2]))
-    {
-        unsigned char establish_bytes[5];
+    unsigned char establish_bytes[5];
 
-        establish_bytes[0] = establish_bytes[4] = FLAG;
-        establish_bytes[1] = A_SENDER;
-        establish_bytes[2] = C_SET;
-        establish_bytes[3] = A_SENDER ^ C_SET;
+    establish_bytes[0] = establish_bytes[4] = FLAG;
+    establish_bytes[1] = A_SENDER;
+    establish_bytes[2] = C_UA;
+    establish_bytes[3] = A_SENDER ^ C_UA;
 
-        writeBytesSerialPort(establish_bytes, 5);
-        printf("Establishment bytes written to serial port\n");
-        printf("Connection established!\n");
-    }
+    int bytes;
+    bytes = writeBytesSerialPort(establish_bytes, 5);
+    printf("Establishment bytes written to serial port\n");
 
-    else
-        printf("Connection error!\n");
+    printf("Connection established!");
 
     // Read from serial port until the 'z' char is received.
 
@@ -219,7 +238,7 @@ int llOpenRx(LinkLayer llParameters)
         // NOTE: You must check how many bytes were actually read by reading the return value.
         // In this example, we assume that the byte is always read, which may not be true.
         unsigned char byte;
-        int bytes = readByteSerialPort(&byte);
+        bytes = readByteSerialPort(&byte);
         nBytesBuf += bytes;
 
         printf("Byte received: %c\n", byte);
@@ -244,6 +263,7 @@ int llOpenRx(LinkLayer llParameters)
 
     return 0;
 }
+
 
 ////////////////////////////////////////////////
 // LLSEND
