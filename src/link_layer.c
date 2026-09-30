@@ -5,7 +5,9 @@
 #include "link_layer.h"
 #include "serial_port.h"
 
+#include <signal.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <unistd.h>
 
 // MISC
@@ -17,6 +19,23 @@
 #define A_RECEIVER 0x01
 #define C_SET 0x03
 #define C_UA 0x07
+
+#define UA_STATE_START 0;
+#define UA_STATE_FLAG_RCV 1;
+#define UA_STATE_A 2;
+#define UA_STATE_C_RCV 3;
+#define UA_STATE_BCC 4;
+#define UA_STATE_STOP 5;
+
+#define SET_STATE_START 0;
+#define SET_STATE_FLAG_RCV 1;
+#define SET_STATE_A 2;
+#define SET_STATE_C_RCV 3;
+#define SET_STATE_BCC 4;
+#define SET_STATE_STOP 5;
+
+//int alarmEnabled =FALSE;
+//alarmCount++;
 
 ////////////////////////////////////////////////
 // LLOPEN
@@ -44,10 +63,62 @@ int llOpenTx(LinkLayer llParameters)
     establish_bytes[2] = C_SET;
     establish_bytes[3] = A_SENDER ^ C_SET;
 
-    writeBytesSerialPort(establish_bytes, 5);
+
+
+    int bytes;
+
+    bytes = writeBytesSerialPort(establish_bytes, 5);
     printf("Establishment bytes written to serial port\n");
 
     unsigned char establish_received[5];
+    int flag = UA_STATE_START;
+    unsigned char byte;
+    while(flag = UA_STATE_STOP){<.;:
+        switch(flag) {
+            case UA_STATE_START :
+            readByteSerialPort(&byte);
+            if (byte == FLAG) {
+                    flag = UA_STATE_FLAG_RCV;
+                }
+            break;
+
+            case UA_STATE_RCV :
+            readByteSerialPort(&byte);
+            if (byte == A_SENDER) {
+                    flag = UA_STATE_A;
+                }
+            else flag = UA_STATE_START;
+            break;
+
+            case UA_STATE_A :
+            readByteSerialPort(&byte);
+            if (byte == C_UA) {
+                    flag = UA_STATE_C_RCV;
+                }
+            else flag = UA_STATE_START;
+            break;
+
+            case UA_STATE_C_RCV :
+            readByteSerialPort(&byte);
+            if (byte == A_SENDER^C_UA) {
+                    flag = UA_STATE_BCC;
+                }
+            else flag = UA_STATE_START;
+            break;
+
+            case UA_STATE_BCC :
+            readByteSerialPort(&byte);
+            if (byte == FLAG) {
+                    flag = UA_STATE_STOP;
+                }
+            else flag = UA_STATE_START;
+            break;
+        }
+    }
+
+    printf
+
+
 
     for (int i = 0; i < 5; i++)
     {
