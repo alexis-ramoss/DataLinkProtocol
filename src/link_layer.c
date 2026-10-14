@@ -19,6 +19,13 @@
 #define A_RECEIVER 0x01
 #define C_SET 0x03
 #define C_UA 0x07
+#define C_RR0 0xAA
+#define C_RR1 0xAB
+#define C_REJ0 0x54
+#define C_REJ1 0x55
+#define C_DISC 0x0B
+#define C_I0 0x00
+#define C_I1 0x80
 
 #define UA_STATE_START 0
 #define UA_STATE_FLAG_RCV 1
@@ -33,6 +40,23 @@
 #define SET_STATE_C_RCV 3
 #define SET_STATE_BCC 4
 #define SET_STATE_STOP 5
+
+#define I_STATE_START 0
+#define I_STATE_FLAG_RCV 1
+#define I_STATE_A 2
+#define I_STATE_C_RCV 3
+#define I_STATE_BCC1 4
+#define I_STATE_DATA 5
+
+#define I_STATE_BCC2 6
+#define I_STATE_STOP 7
+
+#define R_STATE_START 0
+#define R_STATE_FLAG_RCV 1
+#define R_STATE_A 2
+#define R_STATE_C_RCV 3
+#define R_STATE_BCC 4
+#define R_STATE_STOP 5
 
 #define FALSE 0
 #define TRUE 1
@@ -303,7 +327,26 @@ int llOpenRx(LinkLayer llParameters)
 ////////////////////////////////////////////////
 int llSend(const unsigned char *buf, int bufSize)
 {
-    // TODO: Implement this function
+    unsigned char packet[BUF_SIZE] = {0};
+
+    packet[0] = FLAG;
+    packet[1] = A_SENDER;
+    packet[2] = C_I0;
+    packet[3] = A_SENDER ^ C_I0;
+
+    unsigned char bcc2 = 0;
+
+    for (int i = 0; i < bufSize; i++)
+    {
+        packet[4 + i] = buf[i];
+        bcc2 ^= buf[i];
+    }
+
+    packet[4 + bufSize] = bcc2;
+    packet[5 + bufSize] = FLAG;
+
+    int bytes;
+    bytes = writeBytesSerialPort(packet, 6 + bufSize);
 
     return 0;
 }
@@ -313,7 +356,72 @@ int llSend(const unsigned char *buf, int bufSize)
 ////////////////////////////////////////////////
 int llReceive(unsigned char *packet)
 {
-    // TODO: Implement this function
+    unsigned char frame[BUF_SIZE] = {0};
+    int bytes;
+    unsigned char byte;
+
+    int flag = I_STATE_START;
+
+    int bcc2 = 0;
+
+    while (flag != I_STATE_STOP)
+    {
+        bytes = readByteSerialPort(&byte);
+        if (bytes <= 0) continue;
+
+        switch(flag) {
+            case I_STATE_START :
+            if (byte == FLAG) {
+                    flag = I_STATE_FLAG_RCV;
+                }
+            break;
+
+            case I_STATE_FLAG_RCV :
+            if (byte == A_SENDER) {
+                    flag = I_STATE_A;
+                }
+            else flag = I_STATE_START;
+            break;
+
+            case I_STATE_A :
+            if (byte == C_I0) {
+                    flag = I_STATE_C_RCV;
+                }
+            else flag = I_STATE_START;
+            break;
+
+            case I_STATE_C_RCV :
+            if (byte == (A_SENDER^C_I0)) {
+                    flag = I_STATE_BCC1;
+                }
+            else flag = I_STATE_START;
+            break;
+
+            case I_STATE_BCC1 :
+                for (int i = 0; i < BUF_SIZE; i++)
+                {
+                    packet[i] = byte;
+                    bytes = readByteSerialPort(&byte);
+                    bcc2 ^= byte;
+                }
+                flag = I_STATE_DATA;
+                break;
+
+            case I_STATE_DATA :
+                if (byte == bcc2) {
+                        flag = I_STATE_STOP;
+                    }
+                else flag = I_STATE_BCC2;
+                break;
+            
+            case I_STATE_BCC2 :
+                if (byte == FLAG) {
+                        flag = I_STATE_STOP;
+                }
+                else flag = I_STATE_START;
+                break;
+        }
+    }
 
     return 0;
 }
