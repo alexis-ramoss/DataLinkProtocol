@@ -511,7 +511,6 @@ int llSend(const unsigned char *buf, int bufSize)
 ////////////////////////////////////////////////
 int llReceive(unsigned char *packet)
 {
-    int totalBytes = 0;
     int bytes = 0;
     unsigned char byte;
     
