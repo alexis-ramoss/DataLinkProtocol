@@ -25,10 +25,24 @@ void applicationLayer(const char *serialPort, const char *role, int baudRate,
     if (strcmp(role, "tx") == 0)
     {
         llOpenTx(llParameters);
+
+        //TODO criar packet
+
+        //while
+            //llSend();
+
+        //llCloseTx();
     }
     else if (strcmp(role, "rx") == 0)
     {
         llOpenRx(llParameters);
+
+        //while
+            //llReceive();
+
+            //TODO desfazer packet
+
+        //llCloseRx();
     }
     else
     {
