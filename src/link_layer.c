@@ -174,33 +174,33 @@ int llOpenTx(LinkLayer llParameters)
 
     printf("Connection established!\n");
 
-    // Create string to send
-    unsigned char buf[BUF_SIZE] = {0};
+    // // Create string to send
+    // unsigned char buf[BUF_SIZE] = {0};
 
-    for (int i = 0; i < BUF_SIZE; i++)
-    {
-        buf[i] = 'a' + i % 26;
-    }
+    // for (int i = 0; i < BUF_SIZE; i++)
+    // {
+    //     buf[i] = 'a' + i % 26;
+    // }
 
-    // In non-canonical mode, '\n' does not end the writing.
-    // Test this condition by placing a '\n' in the middle of the buffer.
-    // The whole buffer must be sent even with the '\n'.
-    buf[5] = '\n';
+    // // In non-canonical mode, '\n' does not end the writing.
+    // // Test this condition by placing a '\n' in the middle of the buffer.
+    // // The whole buffer must be sent even with the '\n'.
+    // buf[5] = '\n';
 
-    bytes = writeBytesSerialPort(buf, BUF_SIZE);
-    printf("%d bytes written to serial port\n", bytes);
+    // bytes = writeBytesSerialPort(buf, BUF_SIZE);
+    // printf("%d bytes written to serial port\n", bytes);
 
-    // Wait until all bytes have been written to the serial port
-    sleep(1);
+    // // Wait until all bytes have been written to the serial port
+    // sleep(1);
 
-    // Close serial port
-    if (closeSerialPort() < 0)
-    {
-        perror("closeSerialPort");
-        return -1;
-    }
+    // // Close serial port
+    // if (closeSerialPort() < 0)
+    // {
+    //     perror("closeSerialPort");
+    //     return -1;
+    // }
 
-    printf("Serial port %s closed\n", llParameters.serialPort);
+    // printf("Serial port %s closed\n", llParameters.serialPort);
 
     return 0;
 }
@@ -288,39 +288,39 @@ int llOpenRx(LinkLayer llParameters)
     // It must be changed in order to respect the specifications of the protocol indicated in the Lab guide.
 
     // TODO: Save the received bytes in a buffer array and print it at the end of the program.
-    volatile int STOP = FALSE;
-    int nBytesBuf = 0;
+    // volatile int STOP = FALSE;
+    // int nBytesBuf = 0;
 
-    while (STOP == FALSE)
-    {
-        // Read one byte from serial port.
-        // NOTE: You must check how many bytes were actually read by reading the return value.
-        // In this example, we assume that the byte is always read, which may not be true.
-        unsigned char byte;
-        bytes = readByteSerialPort(&byte);
-        nBytesBuf += bytes;
+    // while (STOP == FALSE)
+    // {
+    //     // Read one byte from serial port.
+    //     // NOTE: You must check how many bytes were actually read by reading the return value.
+    //     // In this example, we assume that the byte is always read, which may not be true.
+    //     unsigned char byte;
+    //     bytes = readByteSerialPort(&byte);
+    //     nBytesBuf += bytes;
 
-        printf("Byte received: %c\n", byte);
+    //     printf("Byte received: %c\n", byte);
 
-        if (byte == 'z')
-        {
-            printf("Received 'z' char. Stop reading from serial port.\n");
-            STOP = TRUE;
-        }
-    }
+    //     if (byte == 'z')
+    //     {
+    //         printf("Received 'z' char. Stop reading from serial port.\n");
+    //         STOP = TRUE;
+    //     }
+    // }
 
-    printf("Total bytes received: %d\n", nBytesBuf);
+    // printf("Total bytes received: %d\n", nBytesBuf);
 
     
 
-    // Close serial port
-    if (closeSerialPort() < 0)
-    {
-        perror("closeSerialPort");
-        return -1;
-    }
+    // // Close serial port
+    // if (closeSerialPort() < 0)
+    // {
+    //     perror("closeSerialPort");
+    //     return -1;
+    // }
 
-    printf("Serial port %s closed\n", llParameters.serialPort);
+    // printf("Serial port %s closed\n", llParameters.serialPort);
 
     return 0;
 }
@@ -626,14 +626,240 @@ int llReceive(unsigned char *packet)
 ////////////////////////////////////////////////
 int llCloseTx()
 {
-    // TODO: Implement this function
+    // Connection closing
+    unsigned char closing_bytes[5];
+
+    closing_bytes[0] = closing_bytes[4] = FLAG;
+    closing_bytes[1] = A_SENDER;
+    closing_bytes[2] = C_DISC;
+    closing_bytes[3] = A_SENDER ^ C_DISC;
+    
+    int bytes;
+    unsigned char byte;
+
+    // Set alarm function handler.
+    // Install the function signal to be automatically invoked when the timer expires,
+    // invoking in its turn the user function alarmHandler
+    struct sigaction act = {0};
+    act.sa_handler = &alarmHandler;
+    if (sigaction(SIGALRM, &act, NULL) == -1)
+    {
+        perror("sigaction");
+        exit(1);
+    }
+
+    printf("Alarm configured\n");
+
+    alarmCount = 0;
+    alarm(3);
+    alarmEnabled = TRUE;
+
+    int flag = UA_STATE_START;
+
+    while (flag != UA_STATE_STOP && alarmCount < 4)
+    {
+        if (alarmEnabled == FALSE)
+        {
+            bytes = writeBytesSerialPort(closing_bytes, 5);
+            printf("Disconnect bytes written to serial port\n");
+
+            alarm(3); // Set alarm to be triggered in 3s
+            alarmEnabled = TRUE;
+        }
+
+        bytes = readByteSerialPort(&byte);
+        if (bytes <= 0) continue;
+
+        switch(flag) {
+            case UA_STATE_START :
+            if (byte == FLAG) {
+                    flag = UA_STATE_FLAG_RCV;
+                }
+            break;
+
+            case UA_STATE_FLAG_RCV :
+            if (byte == A_SENDER) {
+                    flag = UA_STATE_A;
+                }
+            else flag = UA_STATE_START;
+            break;
+
+            case UA_STATE_A :
+            if (byte == C_DISC) {
+                    flag = UA_STATE_C_RCV;
+                }
+            else flag = UA_STATE_START;
+            break;
+
+            case UA_STATE_C_RCV :
+            if (byte == (A_SENDER^C_DISC)) {
+                    flag = UA_STATE_BCC;
+                }
+            else flag = UA_STATE_START;
+            break;
+
+            case UA_STATE_BCC :
+            if (byte == FLAG) {
+                    flag = UA_STATE_STOP;
+                    alarm(0);
+                }
+            else flag = UA_STATE_START;
+            break;
+        }
+    }
+
+    closing_bytes[2] = C_UA;
+    closing_bytes[3] = A_SENDER ^ C_UA;
+    
+    bytes = writeBytesSerialPort(closing_bytes, 5);
+    printf("UA bytes written to serial port\n");
+
+    // Close serial port
+    if (closeSerialPort() < 0)
+    {
+        perror("closeSerialPort");
+        return -1;
+    }
+
+    printf("Connection closed!\n");
 
     return 0;
 }
 
 int llCloseRx()
 {
-    // TODO: Implement this function
+    // Connection closing
+    int bytes;
+    unsigned char byte;
+
+    // Set alarm function handler.
+    // Install the function signal to be automatically invoked when the timer expires,
+    // invoking in its turn the user function alarmHandler
+    struct sigaction act = {0};
+    act.sa_handler = &alarmHandler;
+    if (sigaction(SIGALRM, &act, NULL) == -1)
+    {
+        perror("sigaction");
+        exit(1);
+    }
+
+    printf("Alarm configured\n");
+
+    alarmCount = 0;
+    alarm(3);
+    alarmEnabled = TRUE;
+
+    int flag = UA_STATE_START;
+
+    while (flag != UA_STATE_STOP && alarmCount < 4)
+    {
+        bytes = readByteSerialPort(&byte);
+        if (bytes <= 0) continue;
+
+        switch(flag) {
+            case UA_STATE_START :
+            if (byte == FLAG) {
+                    flag = UA_STATE_FLAG_RCV;
+                }
+            break;
+
+            case UA_STATE_FLAG_RCV :
+            if (byte == A_SENDER) {
+                    flag = UA_STATE_A;
+                }
+            else flag = UA_STATE_START;
+            break;
+
+            case UA_STATE_A :
+            if (byte == C_DISC) {
+                    flag = UA_STATE_C_RCV;
+                }
+            else flag = UA_STATE_START;
+            break;
+
+            case UA_STATE_C_RCV :
+            if (byte == (A_SENDER^C_DISC)) {
+                    flag = UA_STATE_BCC;
+                }
+            else flag = UA_STATE_START;
+            break;
+
+            case UA_STATE_BCC :
+            if (byte == FLAG) {
+                    flag = UA_STATE_STOP;
+                    alarm(0);
+                }
+            else flag = UA_STATE_START;
+            break;
+        }
+        unsigned char closing_bytes[5];
+
+        closing_bytes[0] = closing_bytes[4] = FLAG;
+        closing_bytes[1] = A_SENDER;
+        closing_bytes[2] = C_DISC;
+        closing_bytes[3] = A_SENDER ^ C_DISC;
+
+        if (alarmEnabled == FALSE)
+        {
+            bytes = writeBytesSerialPort(closing_bytes, 5);
+            printf("Disconnect bytes written to serial port\n");
+
+            alarm(3); // Set alarm to be triggered in 3s
+            alarmEnabled = TRUE;
+        }
+    }
+
+    alarmCount = 0;
+    alarm(3);
+    alarmEnabled = TRUE;
+
+    while(flag != UA_STATE_STOP && alarmCount < 4){
+        switch(flag) {
+            case UA_STATE_START :
+            if (byte == FLAG) {
+                    flag = UA_STATE_FLAG_RCV;
+                }
+            break;
+
+            case UA_STATE_FLAG_RCV :
+            if (byte == A_SENDER) {
+                    flag = UA_STATE_A;
+                }
+            else flag = UA_STATE_START;
+            break;
+
+            case UA_STATE_A :
+            if (byte == C_UA) {
+                    flag = UA_STATE_C_RCV;
+                }
+            else flag = UA_STATE_START;
+            break;
+
+            case UA_STATE_C_RCV :
+            if (byte == (A_SENDER^C_UA)) {
+                    flag = UA_STATE_BCC;
+                }
+            else flag = UA_STATE_START;
+            break;
+
+            case UA_STATE_BCC :
+            if (byte == FLAG) {
+                    flag = UA_STATE_STOP;
+                    alarm(0);
+                }
+            else flag = UA_STATE_START;
+            break;
+        }
+    }
+
+    // Close serial port
+    if (closeSerialPort() < 0)
+    {
+        perror("closeSerialPort");
+        return -1;
+    }
+
+    printf("Connection closed!\n");
 
     return 0;
 }
