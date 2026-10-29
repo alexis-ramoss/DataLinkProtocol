@@ -348,6 +348,12 @@ int llOpenRx(LinkLayer llParameters)
 
     int bytes;
     bytes = writeBytesSerialPort(establish_bytes, 5);
+    
+    if (bytes < 0)
+    {
+        perror("writeBytesSerialPort");
+        return -1;
+    }
     printf("Establishment bytes written to serial port\n");
 
     rxNs = 0;
